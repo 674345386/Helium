@@ -1,0 +1,47 @@
+// Liquid dichroic glass. The skin, its internal caustics and the vapor travel at different velocities.
+void main(){
+    float t=motion.x, k=motion.y, m=motion.z;
+    vec2 p=pos();
+    vec2 q=p*vec2(.688,1.);
+    q.x+=.083*p.y*sin(t*.68);
+    float angle=atan(q.y,q.x+.00001);
+    float r=length(q);
+    vec3 n=curl(p,t*.79);
+    float u=angle-.37*t+.36*sin(3.*angle+.80*t);
+    float ripple=sin(3.*angle-1.18*t+.47*cos(2.*angle+.83*t));
+    float wave=sin(5.*angle+.94*t+1.05*ripple);
+    float lobe=sin(2.*angle+.59*t);
+    float radius=.300+.018*phase.z+.029*k+.020*lobe+.033*ripple+.012*wave;
+    float d=r-radius;
+    float w=.058+.026*sin(3.*angle+.84*t)+.016*wave+.016*m+.012*sound.x;
+    float z=(d+.014*n.b)/w;
+    float body=1.-smoothstep(.93,1.04,abs(z));
+    float wall=sqrt(sat(1.-z*z));
+    float glaze=sin(u*2.+wall*3.7+.45*wave)+.53*sin(5.*angle-2.1*t+.9*z);
+    float layer=.52*glaze+.38*sin(z*5.3-.9*t+2.*angle)+.48*wall;
+    float hue=angle/tau-.066*t+.18*glaze+.09*z;
+    vec3 glass=spectrum(hue);
+    vec3 fire=spectrum(hue+.18);
+    vec3 pool=spectrum(.45+.073*t+.34*p.x-.28*p.y);
+    float flare=profile(z-.51*sin(3.*angle-.72*t+z*1.4),.092);
+    float band=profile(abs(z)-.975,.055);
+    float reflex=profile(layer-.33,.11);
+    float caustic=profile(layer+.37,.056);
+    float under=profile(d+.085+.026*wave,.0035);
+    float flick=profile(d-.102-.029*sin(4.*angle+1.16*t),.0024);
+    float vapor=profile(d-.042+.076*n.g,.146)*smoothstep(-.46,.41,n.x+n.z*.43);
+    float gauze=profile(d-.119+.1*n.y+.055*n.z,.039);
+    vec3 base=vec3(.013,.007,.048)+.051*pool;
+    vec3 light=(.27*vapor+.41*gauze*vapor+.28*profile(d,.144))*spectrum(angle/tau-.049*t+.07);
+    light+=.54*pool*profile(d,.048);
+    light+=(glass*.85+vec3(.13,.08,.19))*under+.55*flick*fire;
+    vec3 skin=.024+.08*pool+.39*glass*sat(.55+layer)+.11*fire;
+    skin+=glass*(1.36*reflex+.44*caustic+.67*flare)+fire*(1.18*caustic+.49*reflex);
+    skin+=band*(glass*2.14+vec3(1.04,.76,1.21));
+    skin+=vec3(1.,.9,.77)*pow(sat(.44*reflex+.31*flare+.6*caustic+.45*wall),4.)*(1.57+sound.z);
+    skin+=fire*profile(z+.72,.067)*.67;
+    light=mix(light,skin,body*.95);
+    light+=spectrum(.8+.13*t+angle/tau)*.32*profile(abs(d)-w,.011);
+    vec3 rgb=base+light*(.035+.965*smoothstep(.174,.288,length(p*vec2(.615,1.29))));
+    outColor=vec4(albumLight(tone(rgb),pos()),1.);
+}

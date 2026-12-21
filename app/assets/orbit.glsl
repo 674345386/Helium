@@ -1,0 +1,60 @@
+// Three inclined orbital planes. Each has a head, an age-dependent tail and a dust lane.
+vec3 jet(vec2 p,float radius,float slope,float tilt,float a,vec3 color,float scale,float moon){
+    vec2 q=rot(tilt)*p;
+    float ry=radius*slope;
+    vec2 r=q/vec2(radius,ry);
+    float x=length(r);
+    vec2 v=r/max(.0001,x);
+    float dist=(x-1.)*ry/max(.42,length(v*vec2(slope,1.)));
+    vec2 sun=vec2(cos(a),sin(a));
+    float sa=dot(v,sun);
+    float age=fract((a-atan(r.y,r.x+.00001))/tau);
+    float trail=exp(-age*4.9)+smoothstep(.966,1.,age)*.99255;
+    float head=length(q-sun*vec2(radius,ry));
+    float ribbon=.14+.78*trail+.28*pow(max(0.,sa),8.);
+    float stream=dist-.009*cos(12.*age+4.*v.x)*age;
+    float bands=profile(dist,.00265)*1.32+profile(dist,.011)*.58+profile(dist,.039)*.27;
+    float path=profile(dist-.016-.007*v.y,.0017)+.52*profile(dist+.025+.017*v.x,.00165);
+    float dust=texture(flow,vec2(4.*dist,2.*v.x+v.y-.084*motion.x)).b;
+    float lane=.26*path+.44*bell(stream,.038)*dust;
+    float side=1.-smoothstep(-.27,.27,-v.y);
+    float hidden=mix(smoothstep(moon-.006,moon+.008,length(p)),1.,side);
+    float halo=profile(head,.051)+.51*profile(head,.156);
+    float star=profile(head,.011)*4.1+profile(head,.003)*4.;
+    vec2 ray=p-rot(-tilt)*(sun*vec2(radius,ry));
+    float beam=profile(ray.y,.0019)*bell(ray.x,.107);
+    vec3 arc=color*((bands+lane)*ribbon+.93*halo);
+    arc+=mix(color,vec3(1.),.81)*(star+beam*.75+.36*trail*profile(dist,.0035));
+    return arc*scale*hidden;
+}
+void main(){
+    vec2 p=pos();float t=motion.x;
+    float k=motion.y;
+    float r=length(p),moon=.287+.026*k+.017*phase.z;
+    float d=r-moon;
+    vec2 n=p/max(.00001,r);
+    vec3 vapor=curl(p*1.7,.43*t);
+    float s=.5+.5*sin(.32*t+2.9*p.x+.62*n.y);
+    vec3 deep=mix(vec3(.034,.054,.86),vec3(.014,.54,.79),s);
+    vec3 ice=mix(vec3(.124,.58,1.),vec3(.15,1.,.93),s);
+    vec3 orange=mix(vec3(1.,.12,.026),vec3(1.,.73,.135),s);
+    vec3 red=mix(vec3(.34,.12,1.),vec3(1.,.095,.33),s);
+    float key=sat(.5+.5*dot(n,vec2(cos(.63*t),sin(.63*t))));
+    vec3 lamp=mix(ice,orange,key);
+    float edge=profile(d,.004)+.42*profile(d,.024)+.19*profile(d,.095);
+    float dust=0.;
+    vec2 cell=fract(p*105.+vec2(.28,-.065)*t)-.5;
+    vec2 tile=floor(p*105.+vec2(.28,-.065)*t);
+    float seed=texture(flow,(mod(tile,512.)+.5)/512.).a;
+    float stars=bell(length(cell),.16)*smoothstep(.966,1.,seed);
+    vec3 bg=vec3(.005,.006,.032)+deep*(.076+.41*bell(d+.17*vapor.g,.192)*(.62+vapor.x));
+    vec3 c=mix(bg*.17,bg+ice*(.58*stars+.096*dust),smoothstep(-.01,.008,d));
+    c+=lamp*(edge*(.19+.89*pow(key,6.))+.42*pow(key,3.)*bell(d+.053,.082));
+    float spin=.304*sin(t*.363)+.059*k;
+    float x=.018*sound.x+.026*k;
+    c+=jet(p,.71+x,.252+.095*cos(.47*t),.257+spin,.79*t,orange,1.27,moon);
+    c+=jet(p,.616+x,.462+.086*sin(.44*t),-.48+spin*.72,-.99*t+1.6,ice,1.11,moon);
+    c+=jet(p,.53-.022*k,.65+.14*sin(.32*t),-.16-.48*spin,.70*t+4.5,red,.78,moon);
+    c*=.021+.979*smoothstep(.191,.338,length(p*vec2(.695,1.68)));
+    outColor=vec4(albumLight(tone(c),pos()),1.);
+}
